@@ -108,7 +108,7 @@ def test_detects_arm64_macho_executable():
         }))
         archive.writestr(
             "Payload/Demo.app/Demo",
-            b"\\xcf\\xfa\\xed\\xfe" + struct.pack("<I", 0x0100000C) + b"\\x00" * 32,
+            bytes([0xCF, 0xFA, 0xED, 0xFE]) + struct.pack("<I", 0x0100000C) + bytes(32),
         )
     result = inspect_ipa_bytes(output.getvalue())
     assert result["executable_architectures"] == ["arm64"]
