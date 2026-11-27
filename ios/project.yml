@@ -1,0 +1,21 @@
+name: PocketIPAStudio
+options:
+  bundleIdPrefix: com.avexn.pocketipastudio
+  deploymentTarget:
+    iOS: '16.0'
+targets:
+  PocketIPAStudio:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.avexn.pocketipastudio
+        PRODUCT_NAME: Pocket IPA Studio
+        SWIFT_VERSION: '5.0'
+        TARGETED_DEVICE_FAMILY: '1,2'
+        INFOPLIST_KEY_CFBundleDisplayName: Pocket IPA Studio
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
