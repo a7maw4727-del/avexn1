@@ -1,9 +1,18 @@
 name: Build iOS (unsigned)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/build-ios-unsigned.yml'
+concurrency:
+  group: pocket-ipa-ios-build
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -16,6 +25,7 @@ jobs:
           xcodebuild -project ios/PocketIPAStudio.xcodeproj
           -scheme PocketIPAStudio
           -sdk iphoneos
+          -destination 'generic/platform=iOS'
           -configuration Release
           -derivedDataPath build/DerivedData
           CODE_SIGNING_ALLOWED=NO
