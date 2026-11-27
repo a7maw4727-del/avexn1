@@ -1,0 +1,50 @@
+import plistlib
+import zipfile
+from io import BytesIO
+
+import pytest
+
+from app.main import inspect_ipa_bytes
+
+
+def make_ipa(info: dict) -> bytes:
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("Payload/Demo.app/Info.plist", plistlib.dumps(info))
+        archive.writestr("Payload/Demo.app/Demo", b"fake executable for metadata test")
+    return output.getvalue()
+
+
+def test_extracts_basic_app_metadata():
+    result = inspect_ipa_bytes(make_ipa({
+        "CFBundleIdentifier": "com.example.demo",
+        "CFBundleName": "Demo",
+        "CFBundleShortVersionString": "1.2",
+        "CFBundleVersion": "7",
+        "MinimumOSVersion": "16.0",
+    }))
+    assert result["bundle_id"] == "com.example.demo"
+    assert result["version"] == "1.2"
+    assert result["build_number"] == "7"
+
+
+def test_rejects_non_zip():
+    with pytest.raises(ValueError, match="Invalid"):
+        inspect_ipa_bytes(b"not a zip archive")
+
+
+def test_rejects_zip_without_app_info():
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("hello.txt", "not an ipa")
+    with pytest.raises(ValueError, match="Info.plist"):
+        inspect_ipa_bytes(output.getvalue())
+
+
+def test_rejects_unsafe_archive_path():
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("../escape.txt", "bad")
+        archive.writestr("Payload/Demo.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "x"}))
+    with pytest.raises(ValueError, match="unsafe"):
+        inspect_ipa_bytes(output.getvalue())
