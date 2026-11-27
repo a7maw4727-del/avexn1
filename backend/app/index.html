@@ -26,6 +26,8 @@ $("inspectBtn").addEventListener("click",async()=>{
  const token=$("apiToken").value.trim(),base=$("apiBase").value.trim().replace(/\/$/, ""),file=$("ipaFile").files[0],button=$("inspectBtn");
  $("results").style.display="none";
  if(!token||!base||!file){$("status").textContent="Enter the API token and address, then choose an IPA file.";return;}
+ try{const parsed=new URL(base);if(parsed.protocol!=="https:"||!parsed.host)throw new Error("Use a valid HTTPS API address.");}
+ catch(e){$("status").textContent=e.message||"Enter a valid HTTPS API address.";return;}
  if(!file.name.toLowerCase().endsWith(".ipa")){$("status").textContent="Please select a .ipa file.";return;}
  button.disabled=true;$("status").textContent="Uploading and inspecting…";
  try{
