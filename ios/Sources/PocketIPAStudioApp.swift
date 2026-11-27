@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var status = "Choose an IPA file to begin."
     @State private var responseText = ""
     @State private var isUploading = false
+    @State private var isTestingConnection = false
 
     private let maximumUploadBytes: Int64 = 250 * 1024 * 1024
 
@@ -30,7 +31,7 @@ struct HomeView: View {
                     } label: {
                         Label("Choose IPA file", systemImage: "folder")
                     }
-                    .disabled(isUploading)
+                    .disabled(isUploading || isTestingConnection)
 
                     if let selectedFile {
                         Label(selectedFile.lastPathComponent, systemImage: "doc.zipper")
@@ -51,6 +52,13 @@ struct HomeView: View {
                     SecureField("API bearer token", text: $apiToken)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    Button {
+                        Task { await testAPIConnection() }
+                    } label: {
+                        Label(isTestingConnection ? "Testing connection…" : "Test server connection", systemImage: "network")
+                    }
+                    .disabled(isUploading || isTestingConnection)
+
                     Text("The API must be deployed and configured before upload. Use an HTTPS address.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -72,7 +80,7 @@ struct HomeView: View {
                             Spacer()
                         }
                     }
-                    .disabled(isUploading || selectedFile == nil)
+                    .disabled(isUploading || isTestingConnection || selectedFile == nil)
 
                     Text(status)
                         .font(.footnote)
@@ -118,6 +126,50 @@ struct HomeView: View {
                     status = "File selection failed: \(error.localizedDescription)"
                 }
             }
+        }
+    }
+
+    @MainActor
+    private func testAPIConnection() async {
+        let address = apiAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var components = URLComponents(string: address),
+              components.scheme?.lowercased() == "https",
+              let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil,
+              components.query == nil, components.fragment == nil else {
+            status = "Enter a valid HTTPS API base address."
+            return
+        }
+
+        isTestingConnection = true
+        status = "Checking API health…"
+        defer { isTestingConnection = false }
+
+        do {
+            components.path = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            components.path = "/" + (components.path.isEmpty ? "" : components.path + "/") + "health"
+            guard let url = components.url else {
+                status = "The API address could not be constructed."
+                return
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.timeoutInterval = 20
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                status = "Server health check failed (HTTP \(code))."
+                return
+            }
+            if let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let service = payload["service"] as? String,
+               service == "pocket-ipa-studio" {
+                status = "Server is reachable. Enter the matching API token to upload."
+            } else {
+                status = "HTTPS server is reachable, but it did not return the expected Pocket IPA Studio health response."
+            }
+        } catch {
+            status = "Connection test failed: \(error.localizedDescription)"
         }
     }
 
