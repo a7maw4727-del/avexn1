@@ -6,7 +6,7 @@ Pocket IPA Studio is an iOS IPA metadata-inspection client with a FastAPI backen
 
 - iOS app: choose a local `.ipa` file through the iOS Files picker.
 - iOS app: validate the HTTPS API address, enforce the 250 MB client-side size limit, and send the IPA as a multipart upload.
-- API: authenticate with a bearer token and inspect basic app metadata without extracting or executing the uploaded app.
+- API: authenticate with a bearer token and inspect basic app metadata without extracting or executing the uploaded app. The iOS client uses a streamed raw-body endpoint; the web console uses the multipart endpoint.
 - API: report bundle ID, app name, version, build number, minimum iOS version, supported platforms, embedded frameworks, and detected Mach-O architectures.
 - Web console: choose an IPA and call the same inspection API from a browser.
 
