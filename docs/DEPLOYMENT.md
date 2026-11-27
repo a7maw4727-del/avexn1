@@ -24,7 +24,7 @@ Check `/health`. The web console is at `/`; the protected inspection endpoint is
 4. In Pocket IPA Studio, enter the HTTPS base address (not the endpoint path) and the same token.
 5. Select an IPA and tap **Upload and inspect IPA**.
 
-The app appends `/v1/ipa/inspect` to the base address. The API accepts files up to 250 MiB by default; set `MAX_UPLOAD_BYTES` to a lower value if the host has a smaller request limit.
+The iOS app appends `/v1/ipa/inspect-raw` and streams the original file directly; the web console posts multipart data to `/v1/ipa/inspect`. Both endpoints use the same bearer token. The API accepts files up to 250 MiB by default; set `MAX_UPLOAD_BYTES` to a lower value if the host has a smaller request limit.
 
 ## Production limitations
 
