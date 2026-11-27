@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import struct
 import zipfile
 from io import BytesIO
 from pathlib import Path, PurePosixPath
@@ -38,6 +39,60 @@ def health() -> dict[str, str]:
 def _safe_member(name: str) -> bool:
     path = PurePosixPath(name)
     return not path.is_absolute() and ".." not in path.parts and chr(92) not in name
+
+
+def _cpu_name(cpu_type: int) -> str:
+    names = {
+        7: "i386",
+        12: "arm",
+        18: "ppc",
+        0x01000007: "x86_64",
+        0x0100000C: "arm64",
+        0x01000012: "ppc64",
+    }
+    return names.get(cpu_type, f"cpu_type_{cpu_type:#x}")
+
+
+def _macho_architectures(archive: zipfile.ZipFile, executable_path: str | None) -> list[str]:
+    if not executable_path:
+        return []
+    try:
+        with archive.open(executable_path) as executable:
+            header = executable.read(8)
+            if len(header) < 8:
+                return []
+            magic = header[:4]
+            thin_endian = {
+                b"\\xcf\\xfa\\xed\\xfe": "<",
+                b"\\xfe\\xed\\xfa\\xcf": ">",
+                b"\\xce\\xfa\\xed\\xfe": "<",
+                b"\\xfe\\xed\\xfa\\xce": ">",
+            }
+            if magic in thin_endian:
+                return [_cpu_name(struct.unpack(thin_endian[magic] + "I", header[4:8])[0])]
+            fat_endian = {
+                b"\\xca\\xfe\\xba\\xbe": (">", 20),
+                b"\\xbe\\xba\\xfe\\xca": ("<", 20),
+                b"\\xca\\xfe\\xba\\xbf": (">", 32),
+                b"\\xbf\\xba\\xfe\\xca": ("<", 32),
+            }
+            if magic not in fat_endian:
+                return []
+            endian, record_size = fat_endian[magic]
+            count = struct.unpack(endian + "I", header[4:8])[0]
+            if count > 32:
+                return []
+            records = executable.read(count * record_size)
+            if len(records) < count * record_size:
+                return []
+            names = []
+            for index in range(count):
+                start = index * record_size
+                cpu_type = struct.unpack(endian + "I", records[start:start + 4])[0]
+                names.append(_cpu_name(cpu_type))
+            return sorted(set(names))
+    except (KeyError, OSError, RuntimeError, zipfile.BadZipFile):
+        return []
 
 
 def inspect_ipa_bytes(data: bytes) -> dict[str, Any]:
@@ -79,6 +134,7 @@ def inspect_ipa_bytes(data: bytes) -> dict[str, Any]:
                 "supported_platforms": info.get("CFBundleSupportedPlatforms", []),
                 "app_file_count": len(app_files),
                 "embedded_frameworks": frameworks,
+                "executable_architectures": _macho_architectures(archive, f"{app_prefix}{info.get('CFBundleExecutable')}" if info.get("CFBundleExecutable") else None),
                 "note": "Static metadata only. This does not verify signatures, entitlements, runtime behavior, or source code.",
             }
     except (zipfile.BadZipFile, zipfile.LargeZipFile, plistlib.InvalidFileException, KeyError, RuntimeError, OSError) as exc:
