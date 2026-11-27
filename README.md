@@ -6,7 +6,7 @@ A secure, source-first iOS project and IPA inspection/build workspace.
 
 ## Layout
 
-- `backend/` — FastAPI service for health checks and safe IPA metadata inspection.
+- `backend/` — FastAPI service, mobile-friendly upload/inspection console, and Dockerfile.
 - `ios/` — SwiftUI starter application generated with XcodeGen.
 - `.github/workflows/` — macOS workflow for an unsigned build artifact.
 - `docs/` — setup and security guidance.
@@ -22,7 +22,7 @@ export API_TOKEN='replace-with-a-long-random-secret'
 uvicorn app.main:app --reload
 ```
 
-Set `API_TOKEN` before starting the API. The inspection endpoint requires `Authorization: Bearer <API_TOKEN>` and enforces a configurable upload limit.
+Set `API_TOKEN` before starting the API. Open `/` for the mobile web console. The inspection endpoint requires `Authorization: Bearer <API_TOKEN>` and enforces a configurable upload limit. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for container deployment.
 
 ## iOS build
 
