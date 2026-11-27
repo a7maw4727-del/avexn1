@@ -154,3 +154,52 @@ def test_detects_arm64_macho_executable():
     )
     result = inspect_ipa_bytes(payload)
     assert result["executable_architectures"] == ["arm64"]
+
+
+
+def test_raw_upload_endpoint_accepts_valid_token(monkeypatch):
+    monkeypatch.setenv("API_TOKEN", "test-secret")
+    payload = make_ipa({"CFBundleIdentifier": "com.example.raw"})
+    response = client.post(
+        "/v1/ipa/inspect-raw",
+        headers={
+            "Authorization": "Bearer test-secret",
+            "X-Filename": "demo.ipa",
+            "Content-Type": "application/octet-stream",
+        },
+        content=payload,
+    )
+    assert response.status_code == 200
+    assert response.json()["filename"] == "demo.ipa"
+    assert response.json()["inspection"]["bundle_id"] == "com.example.raw"
+
+
+def test_raw_upload_endpoint_enforces_upload_limit(monkeypatch):
+    import app.main as module
+
+    monkeypatch.setenv("API_TOKEN", "test-secret")
+    monkeypatch.setattr(module, "MAX_UPLOAD_BYTES", 4)
+    response = client.post(
+        "/v1/ipa/inspect-raw",
+        headers={
+            "Authorization": "Bearer test-secret",
+            "X-Filename": "demo.ipa",
+            "Content-Type": "application/octet-stream",
+        },
+        content=b"12345",
+    )
+    assert response.status_code == 413
+
+
+def test_raw_upload_endpoint_rejects_non_ipa_filename(monkeypatch):
+    monkeypatch.setenv("API_TOKEN", "test-secret")
+    response = client.post(
+        "/v1/ipa/inspect-raw",
+        headers={
+            "Authorization": "Bearer test-secret",
+            "X-Filename": "demo.zip",
+            "Content-Type": "application/octet-stream",
+        },
+        content=b"anything",
+    )
+    assert response.status_code == 415
