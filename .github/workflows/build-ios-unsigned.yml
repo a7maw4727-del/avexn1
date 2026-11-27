@@ -1,0 +1,36 @@
+name: Build iOS (unsigned)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build unsigned app
+        run: >-
+          xcodebuild -project ios/PocketIPAStudio.xcodeproj
+          -scheme PocketIPAStudio
+          -sdk iphoneos
+          -configuration Release
+          -derivedDataPath build/DerivedData
+          CODE_SIGNING_ALLOWED=NO
+          build
+      - name: Package unsigned IPA container
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/PocketIPAStudio.app"
+          test -d "$APP_PATH"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          /usr/bin/zip -qry ../../PocketIPAStudio-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketIPAStudio-unsigned-ipa
+          path: PocketIPAStudio-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
