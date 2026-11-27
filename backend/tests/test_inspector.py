@@ -48,3 +48,14 @@ def test_rejects_unsafe_archive_path():
         archive.writestr("Payload/Demo.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "x"}))
     with pytest.raises(ValueError, match="unsafe"):
         inspect_ipa_bytes(output.getvalue())
+
+
+def test_rejects_archive_with_too_many_entries(monkeypatch):
+    import app.main as module
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("Payload/Demo.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "x"}))
+        archive.writestr("Payload/Demo.app/a", b"x")
+    monkeypatch.setattr(module, "MAX_ZIP_ENTRIES", 1)
+    with pytest.raises(ValueError, match="too many"):
+        inspect_ipa_bytes(output.getvalue())
