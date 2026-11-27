@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><title>Pocket IPA Studio</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1220;color:#eef3fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 0,#1b3150 0,transparent 35%),#0b1220}
+main{width:min(760px,100%);margin:auto;padding:28px 18px 56px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:30px}.mark{width:44px;height:44px;border-radius:14px;background:#1f6feb;display:grid;place-items:center;font-size:22px}.eyebrow{color:#8fa8c8;font-size:12px;letter-spacing:.13em;text-transform:uppercase}.brand h1{font-size:19px;margin:3px 0}.intro h2{font-size:clamp(27px,7vw,40px);line-height:1.08;margin:0 0 12px}.intro p,.muted{color:#aab8ca;line-height:1.55}.panel{background:#121e30;border:1px solid #293a52;border-radius:20px;padding:20px;margin-top:22px;box-shadow:0 14px 45px #0003}.field{display:block;font-size:13px;color:#c7d5e7;margin:15px 0 7px}input[type=password],input[type=file]{width:100%;padding:13px;border:1px solid #354962;border-radius:12px;background:#0c1727;color:#eef3fb}input[type=file]{padding:12px}.btn{width:100%;border:0;border-radius:12px;background:#3985f6;color:white;font-weight:700;padding:15px;margin-top:16px;font-size:15px}.btn:disabled{opacity:.5}.status{margin-top:14px;color:#b8c8dc;font-size:14px;white-space:pre-wrap}.results{display:none;margin-top:18px;border-top:1px solid #2b3c53;padding-top:14px}.item{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #26374c;font-size:14px}.item span:first-child{color:#9fb1c8}.item strong{text-align:right;overflow-wrap:anywhere}.notice{font-size:12px;color:#91a5be;margin-top:18px;line-height:1.5}.pill{display:inline-block;border:1px solid #3b526f;border-radius:999px;padding:4px 9px;font-size:11px;color:#b9cce4;margin-top:8px}
+</style></head>
+<body><main>
+<header class="brand"><div class="mark">⌁</div><div><div class="eyebrow">Private iOS workspace</div><h1>Pocket IPA Studio</h1></div></header>
+<section class="intro"><h2>Inspect your IPA.<br>Understand what’s inside.</h2><p>Upload an iOS IPA and read its basic app metadata. This first version performs static inspection only; it does not modify, sign, or rebuild the app.</p><span class="pill">API-connected inspection</span></section>
+<section class="panel"><h3 style="margin:0 0 5px">IPA inspection</h3><p class="muted" style="font-size:13px;margin:0">Your API administrator must provide the bearer token and host this page over HTTPS.</p>
+<label class="field" for="apiToken">API bearer token</label><input id="apiToken" type="password" autocomplete="off" placeholder="Paste your API token">
+<label class="field" for="apiBase">API address</label><input id="apiBase" type="url" placeholder="https://your-api.example.com">
+<label class="field" for="ipaFile">IPA file</label><input id="ipaFile" type="file" accept=".ipa,application/octet-stream">
+<button class="btn" id="inspectBtn">Inspect IPA</button><div id="status" class="status" role="status" aria-live="polite"></div>
+<div id="results" class="results"><h3 style="margin:0 0 8px">Inspection result</h3><div id="resultRows"></div><p class="notice" id="resultNote"></p></div>
+<p class="notice">Security: the token is kept only in this page’s memory and is not saved to browser storage. Use HTTPS. Do not use a shared device. Upload limits are enforced by the API.</p></section>
+<p class="notice">Pocket IPA Studio · Early development build</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$("inspectBtn").addEventListener("click",async()=>{
+ const token=$("apiToken").value.trim(),base=$("apiBase").value.trim().replace(/\/$/, ""),file=$("ipaFile").files[0],button=$("inspectBtn");
+ $("results").style.display="none";
+ if(!token||!base||!file){$("status").textContent="Enter the API token and address, then choose an IPA file.";return;}
+ if(!file.name.toLowerCase().endsWith(".ipa")){$("status").textContent="Please select a .ipa file.";return;}
+ button.disabled=true;$("status").textContent="Uploading and inspecting…";
+ try{
+  const body=new FormData();body.append("file",file,file.name);
+  const response=await fetch(base+"/v1/ipa/inspect",{method:"POST",headers:{Authorization:"Bearer "+token},body});
+  const data=await response.json().catch(()=>({detail:"The API returned an unreadable response."}));
+  if(!response.ok)throw new Error(data.detail||"Inspection failed ("+response.status+").");
+  const x=data.inspection||{},rows=[["File",data.filename],["Size",Math.round(data.size_bytes/1024/1024*100)/100+" MB"],["App name",x.display_name],["Bundle ID",x.bundle_id],["Version",x.version],["Build number",x.build_number],["Minimum iOS",x.minimum_os],["Supported platforms",(x.supported_platforms||[]).join(", ")],["App files",x.app_file_count],["Frameworks",(x.embedded_frameworks||[]).join(", ")||"None detected"]];
+  $("resultRows").replaceChildren(...rows.filter(r=>r[1]!==undefined&&r[1]!==null&&r[1]!=="").map(([k,v])=>{const div=document.createElement("div");div.className="item";const a=document.createElement("span"),b=document.createElement("strong");a.textContent=k;b.textContent=String(v);div.append(a,b);return div;}));
+  $("resultNote").textContent=x.note||"Static metadata only.";
+  $("results").style.display="block";$("status").textContent="Inspection completed.";
+ }catch(e){$("status").textContent=e.message||"Network error. Check the API address and HTTPS/CORS configuration.";}
+ finally{button.disabled=false;}
+});
+</script></body></html>
