@@ -199,14 +199,7 @@ struct HomeView: View {
         isUploading = true
         responseText = ""
         status = "Preparing secure upload…"
-        var temporaryUpload: URL?
-
-        defer {
-            isUploading = false
-            if let temporaryUpload {
-                try? FileManager.default.removeItem(at: temporaryUpload)
-            }
-        }
+        defer { isUploading = false }
 
         do {
             let hasAccess = selectedFile.startAccessingSecurityScopedResource()
@@ -227,36 +220,8 @@ struct HomeView: View {
                 return
             }
 
-            let boundary = "PocketIPA-\(UUID().uuidString)"
-            let uploadURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("pocket-ipa-upload-\(UUID().uuidString).tmp")
-            temporaryUpload = uploadURL
-            guard FileManager.default.createFile(atPath: uploadURL.path, contents: nil) else {
-                throw NSError(domain: "PocketIPAStudio", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: "Could not create the temporary upload file."
-                ])
-            }
-
-            let safeFilename = "upload.ipa"
-            let header = "--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeFilename)\"\r\nContent-Type: application/octet-stream\r\n\r\n"
-            do {
-                let output = try FileHandle(forWritingTo: uploadURL)
-                let input = try FileHandle(forReadingFrom: selectedFile)
-                defer {
-                    try? output.close()
-                    try? input.close()
-                }
-
-                try output.write(contentsOf: Data(header.utf8))
-                while let chunk = try input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
-                    try output.write(contentsOf: chunk)
-                }
-                try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
-            }
-
-            components.path = components.path
-                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            components.path = "/" + (components.path.isEmpty ? "" : components.path + "/") + "v1/ipa/inspect"
+            components.path = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            components.path = "/" + (components.path.isEmpty ? "" : components.path + "/") + "v1/ipa/inspect-raw"
             guard let endpoint = components.url else {
                 status = "The API address could not be constructed."
                 return
@@ -265,11 +230,12 @@ struct HomeView: View {
             var request = URLRequest(url: endpoint)
             request.httpMethod = "POST"
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            request.setValue(selectedFile.lastPathComponent, forHTTPHeaderField: "X-Filename")
             request.timeoutInterval = 600
 
-            status = "Uploading IPA and inspecting metadata…"
-            let (data, response) = try await URLSession.shared.upload(for: request, fromFile: uploadURL)
+            status = "Uploading IPA directly to the inspection server…"
+            let (data, response) = try await URLSession.shared.upload(for: request, fromFile: selectedFile)
             guard let http = response as? HTTPURLResponse else {
                 status = "The server returned an invalid response."
                 return
@@ -294,4 +260,5 @@ struct HomeView: View {
             status = "Upload failed: \(error.localizedDescription)"
         }
     }
+
 }
