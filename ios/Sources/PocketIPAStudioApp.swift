@@ -231,7 +231,7 @@ struct HomeView: View {
             request.httpMethod = "POST"
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-            request.setValue(selectedFile.lastPathComponent, forHTTPHeaderField: "X-Filename")
+            request.setValue("upload.ipa", forHTTPHeaderField: "X-Filename")
             request.timeoutInterval = 600
 
             status = "Uploading IPA directly to the inspection server…"
