@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse
 
 app = FastAPI(title="Pocket IPA Studio API", version="0.3.0")
-MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(250 * 1024 * 1024)))
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(500 * 1024 * 1024)))
 MAX_ZIP_ENTRIES = 20_000
 MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024
 MAX_PLIST_BYTES = 4 * 1024 * 1024
@@ -37,6 +37,11 @@ def home() -> FileResponse:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "pocket-ipa-studio", "version": app.version}
+
+
+@app.get("/v1/auth/check", dependencies=[Depends(require_token)])
+def check_auth() -> dict[str, str]:
+    return {"status": "ok", "authenticated": "true", "service": "pocket-ipa-studio"}
 
 
 def _safe_member(name: str) -> bool:
