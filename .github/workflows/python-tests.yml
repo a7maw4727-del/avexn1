@@ -13,5 +13,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt
-      - run: pytest -c backend/pytest.ini backend/tests
+      - run: pytest -c pytest.ini tests
         working-directory: backend
