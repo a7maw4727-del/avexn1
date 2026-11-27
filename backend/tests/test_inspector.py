@@ -1,4 +1,5 @@
 import plistlib
+import struct
 import zipfile
 from io import BytesIO
 
@@ -96,3 +97,18 @@ def test_inspection_endpoint_accepts_valid_token(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["inspection"]["bundle_id"] == "com.example.demo"
+
+
+def test_detects_arm64_macho_executable():
+    output = BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("Payload/Demo.app/Info.plist", plistlib.dumps({
+            "CFBundleIdentifier": "com.example.demo",
+            "CFBundleExecutable": "Demo",
+        }))
+        archive.writestr(
+            "Payload/Demo.app/Demo",
+            b"\\xcf\\xfa\\xed\\xfe" + struct.pack("<I", 0x0100000C) + b"\\x00" * 32,
+        )
+    result = inspect_ipa_bytes(output.getvalue())
+    assert result["executable_architectures"] == ["arm64"]
