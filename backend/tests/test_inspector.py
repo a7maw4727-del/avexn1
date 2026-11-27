@@ -203,3 +203,12 @@ def test_raw_upload_endpoint_rejects_non_ipa_filename(monkeypatch):
         content=b"anything",
     )
     assert response.status_code == 415
+
+
+def test_authenticated_connection_check(monkeypatch):
+    monkeypatch.setenv("API_TOKEN", "test-secret")
+    ok = client.get("/v1/auth/check", headers={"Authorization": "Bearer test-secret"})
+    assert ok.status_code == 200
+    assert ok.json()["authenticated"] == "true"
+    denied = client.get("/v1/auth/check", headers={"Authorization": "Bearer wrong"})
+    assert denied.status_code == 401
