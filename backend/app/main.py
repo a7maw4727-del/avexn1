@@ -65,18 +65,18 @@ def _macho_architectures(archive: zipfile.ZipFile, executable_path: str | None) 
                 return []
             magic = header[:4]
             thin_endian = {
-                b"\\xcf\\xfa\\xed\\xfe": "<",
-                b"\\xfe\\xed\\xfa\\xcf": ">",
-                b"\\xce\\xfa\\xed\\xfe": "<",
-                b"\\xfe\\xed\\xfa\\xce": ">",
+                b"\xcf\xfa\xed\xfe": "<",
+                b"\xfe\xed\xfa\xcf": ">",
+                b"\xce\xfa\xed\xfe": "<",
+                b"\xfe\xed\xfa\xce": ">",
             }
             if magic in thin_endian:
                 return [_cpu_name(struct.unpack(thin_endian[magic] + "I", header[4:8])[0])]
             fat_endian = {
-                b"\\xca\\xfe\\xba\\xbe": (">", 20),
-                b"\\xbe\\xba\\xfe\\xca": ("<", 20),
-                b"\\xca\\xfe\\xba\\xbf": (">", 32),
-                b"\\xbf\\xba\\xfe\\xca": ("<", 32),
+                b"\xca\xfe\xba\xbe": (">", 20),
+                b"\xbe\xba\xfe\xca": ("<", 20),
+                b"\xca\xfe\xba\xbf": (">", 32),
+                b"\xbf\xba\xfe\xca": ("<", 32),
             }
             if magic not in fat_endian:
                 return []
