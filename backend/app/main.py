@@ -37,7 +37,7 @@ def health() -> dict[str, str]:
 
 def _safe_member(name: str) -> bool:
     path = PurePosixPath(name)
-    return not path.is_absolute() and ".." not in path.parts and "\\\\" not in name and not name.startswith("\\\\")
+    return not path.is_absolute() and ".." not in path.parts and chr(92) not in name
 
 
 def inspect_ipa_bytes(data: bytes) -> dict[str, Any]:
