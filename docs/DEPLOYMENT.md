@@ -1,10 +1,10 @@
 # Deploying the Pocket IPA Studio API
 
-The repository contains a Docker image definition for the API and its mobile web console.
+The API and mobile web console are in `backend/`. The repository includes a Dockerfile for a container host.
 
-## Run locally or on a container host
+## Run with Docker
 
-Build from the `backend/` directory:
+From the `backend/` directory:
 
 ```bash
 docker build -t pocket-ipa-studio-api .
@@ -14,12 +14,23 @@ docker run --rm -p 8000:8000 \
   pocket-ipa-studio-api
 ```
 
-Open `http://localhost:8000/` for the web console and `http://localhost:8000/health` for its health check. For any internet-facing deployment, terminate HTTPS at a trusted reverse proxy or hosting platform. Set `API_TOKEN` as a private environment secret, not in source control. Do not expose the service over plain HTTP on a public network.
+Check `/health`. The web console is at `/`; the protected inspection endpoint is `POST /v1/ipa/inspect`.
 
-## Current deployment limitations
+## Connect the iOS app
 
-- The starter API uses one shared bearer token, not per-user accounts or quotas.
-- Uploads are processed in memory and are not retained as projects or downloadable artifacts.
-- A hosting provider's request-size and execution-time limits may be lower than the API's configured upload limit.
-- Use a persistent job queue and isolated object storage before accepting uploads from multiple public users.
-- Do not deploy publicly until authentication, rate limiting, abuse controls, and operational monitoring are in place.
+1. Deploy the container to a host that provides HTTPS.
+2. Set `API_TOKEN` as a private environment variable on the host. Use a long random secret; never commit it to GitHub or paste it into chat.
+3. Confirm `https://YOUR-HOST/health` returns a healthy status.
+4. In Pocket IPA Studio, enter the HTTPS base address (not the endpoint path) and the same token.
+5. Select an IPA and tap **Upload and inspect IPA**.
+
+The app appends `/v1/ipa/inspect` to the base address. The API accepts files up to 250 MiB by default; set `MAX_UPLOAD_BYTES` to a lower value if the host has a smaller request limit.
+
+## Production limitations
+
+- The API currently uses one shared bearer token, not individual user accounts, roles, or quotas.
+- There is no rate limiting or abuse monitoring in this starter service. Add these at the hosting/reverse-proxy layer before exposing it broadly.
+- Uploads are inspected in place and are not retained as projects or downloadable files.
+- The API inspects static metadata only. It does not verify code signatures, provisioning profiles, entitlements, malware, runtime behavior, or source code.
+- Confirm the host's request-body, execution-time, memory, and temporary-storage limits before relying on 250 MiB uploads.
+- Never execute code from uploaded archives. Keep the API behind HTTPS and keep `API_TOKEN` private.
