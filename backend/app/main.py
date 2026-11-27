@@ -4,12 +4,13 @@ import hmac
 import os
 import plistlib
 import struct
+import tempfile
 import zipfile
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 
 app = FastAPI(title="Pocket IPA Studio API", version="0.3.0")
@@ -183,3 +184,29 @@ async def inspect_ipa(file: UploadFile = File(...)) -> dict[str, Any]:
         await file.close()
 
     return {"filename": Path(file.filename).name, "size_bytes": size, "inspection": metadata}
+
+@app.post("/v1/ipa/inspect-raw", dependencies=[Depends(require_token)])
+async def inspect_ipa_raw(
+    request: Request,
+    x_filename: str = Header(default="upload.ipa", alias="X-Filename"),
+) -> dict[str, Any]:
+    filename = x_filename.replace(chr(92), "/").rsplit("/", 1)[-1]
+    if not filename.lower().endswith(".ipa"):
+        raise HTTPException(status_code=415, detail="Upload a file with the .ipa extension")
+
+    size = 0
+    with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024, mode="w+b") as temporary:
+        try:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail=f"Upload exceeds {MAX_UPLOAD_BYTES} bytes")
+                temporary.write(chunk)
+            if size == 0:
+                raise HTTPException(status_code=422, detail="The uploaded IPA is empty")
+            temporary.seek(0)
+            metadata = inspect_ipa_stream(temporary)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return {"filename": filename, "size_bytes": size, "inspection": metadata}
